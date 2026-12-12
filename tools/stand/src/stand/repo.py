@@ -32,7 +32,8 @@ def _git(repo: Path, *argumente: str) -> str:
         meldung = f"git {argumente[0]} in {repo}: git nicht gefunden"
         raise StandError(meldung)
     try:
-        # subprocess-without-shell-equals-true: fixed argv, no shell; the caller supplies only the
+        # suspicious-subprocess-import (import above) and subprocess-without-shell-equals-true: git is the
+        # only way to list the tracked documents; fixed argv, no shell; the caller supplies only the
         # repository path and the git subcommand.
         ergebnis = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
             [git, "-C", str(repo), *argumente],
