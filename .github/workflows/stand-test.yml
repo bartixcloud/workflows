@@ -28,3 +28,27 @@ jobs:
         uv run ruff format --check .
         uv run ty check
         uv run pytest
+
+  # Drive the composite action itself against the committed fixture.
+  rauch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check fixture
+        uses: ./actions/stand
+        with:
+          command: check
+          repo: tools/stand/tests/fixtures/beispiel
+      - name: Report fixture
+        id: report
+        uses: ./actions/stand
+        with:
+          command: report
+          repo: tools/stand/tests/fixtures/beispiel
+      - name: Assert JSON output exists
+        env:
+          STAND_JSON: ${{ steps.report.outputs.json }}
+        run: |
+          set -euo pipefail
+          test -n "$STAND_JSON"
+          test -f "$STAND_JSON"
