@@ -1,0 +1,114 @@
+import subprocess
+from pathlib import Path
+
+import pytest
+from conftest import GUELTIG, PLAN, SPEC, git, schreibe
+
+from stand.modelle import Art, StandError
+from stand.repo import kopf_commit, lade_dokumente
+
+
+def test_rekursiv_nur_getrackte_md(erstelle_repo):
+    repo = erstelle_repo(
+        GUELTIG
+        | {
+            "docs/superpowers/specs/alt/schuppen.md": SPEC,
+            "docs/superpowers/specs/notiz.txt": "x",
+            "docs/superpowers/other/fremd.md": SPEC,
+            "README.md": "# x",
+        }
+    )
+    schreibe(repo, {"docs/superpowers/specs/ungetrackt.md": SPEC})
+
+    dokumente = lade_dokumente(repo)
+
+    assert [(d.pfad, d.art) for d in dokumente] == [
+        ("docs/superpowers/plans/beet.md", Art.PLAN),
+        ("docs/superpowers/specs/alt/schuppen.md", Art.SPEC),
+        ("docs/superpowers/specs/garten.md", Art.SPEC),
+    ]
+
+
+def test_pfade_sind_relativ_zum_uebergebenen_verzeichnis(erstelle_repo):
+    repo = erstelle_repo({f"innen/{name}": inhalt for name, inhalt in GUELTIG.items()})
+
+    pfade = [d.pfad for d in lade_dokumente(repo / "innen")]
+
+    assert pfade == ["docs/superpowers/plans/beet.md", "docs/superpowers/specs/garten.md"]
+
+
+def test_umlaute_und_leerzeichen_im_namen(erstelle_repo):
+    repo = erstelle_repo({"docs/superpowers/specs/Gemüse Beet.md": "---\nstatus: fertig\n---\n"})
+
+    (dokument,) = lade_dokumente(repo)
+
+    assert dokument.pfad == "docs/superpowers/specs/Gemüse Beet.md"
+    assert dokument.titel == "Gemüse Beet"
+    assert dokument.fehler is None
+
+
+def test_kein_utf8_ist_ungueltiges_dokument(erstelle_repo):
+    repo = erstelle_repo({"docs/superpowers/specs/latin.md": "# Gemüse".encode("latin-1")})
+
+    (dokument,) = lade_dokumente(repo)
+
+    assert dokument.kopf is None
+    assert dokument.fehler == "keine UTF-8-Datei"
+
+
+def test_symlink_wird_nicht_gelesen(erstelle_repo, tmp_path):
+    (tmp_path / "aussen.md").write_text("---\nstatus: freigegeben\n---\n# Geheim\n")
+    repo = erstelle_repo(GUELTIG)
+    (repo / "docs/superpowers/specs/link.md").symlink_to(tmp_path / "aussen.md")
+    git(repo, "add", "docs/superpowers/specs/link.md")
+
+    link = next(d for d in lade_dokumente(repo) if d.pfad.endswith("link.md"))
+
+    assert link.kopf is None
+    assert link.fehler == "symbolischer Link"
+    assert link.titel == "link"
+
+
+@pytest.mark.parametrize("dateien", [{}, {"README.md": "# x"}])
+def test_keine_dokumente_ist_fehler(erstelle_repo, dateien):
+    with pytest.raises(StandError, match="keine Dokumente"):
+        lade_dokumente(erstelle_repo(dateien))
+
+
+@pytest.mark.parametrize("name", ["leer", "fehlt"])
+def test_kein_repo_ist_fehler(tmp_path, name):
+    (tmp_path / "leer").mkdir()
+
+    with pytest.raises(StandError, match="git"):
+        lade_dokumente(tmp_path / name)
+
+
+def test_geloeschte_getrackte_datei_ist_fehler(erstelle_repo):
+    repo = erstelle_repo(GUELTIG)
+    (repo / "docs/superpowers/plans/beet.md").unlink()
+
+    with pytest.raises(StandError, match="beet.md"):
+        lade_dokumente(repo)
+
+
+def test_kein_git_programm_ist_fehler(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    with pytest.raises(StandError, match="git"):
+        lade_dokumente(tmp_path)
+
+
+def test_kopf_commit(erstelle_repo):
+    repo = erstelle_repo({"docs/superpowers/plans/beet.md": PLAN})
+    erwartet = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    assert kopf_commit(repo) == erwartet
+
+
+def test_kopf_commit_ohne_commit_ist_fehler(tmp_path: Path):
+    git(tmp_path, "init", "-q")
+
+    with pytest.raises(StandError):
+        kopf_commit(tmp_path)

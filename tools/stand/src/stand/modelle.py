@@ -37,3 +37,10 @@ class Dokument(BaseModel):
     titel: str
     kopf: Kopf | None = None
     fehler: str | None = None
+
+
+class Ungueltig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pfad: str
+    fehler: str

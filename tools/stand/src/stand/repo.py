@@ -1,0 +1,54 @@
+"""Read the tracked documents of a repository. All git and file access lives here."""
+
+import subprocess
+from pathlib import Path, PurePosixPath
+
+from stand.dokumente import lies_dokument
+from stand.modelle import Art, Dokument, StandError
+
+WURZELN = {"docs/superpowers/specs": Art.SPEC, "docs/superpowers/plans": Art.PLAN}
+
+
+def lade_dokumente(repo: Path) -> list[Dokument]:
+    """All tracked .md files below the two roots, with paths relative to repo."""
+    ausgabe = _git(repo, "ls-files", "-z", "--", *WURZELN)
+    pfade = sorted({pfad for pfad in ausgabe.split("\0") if pfad.endswith(".md")})
+    if not pfade:
+        raise StandError(f"keine Dokumente unter {' und '.join(WURZELN)} in {repo}")
+    return [_lade(repo, pfad) for pfad in pfade]
+
+
+def kopf_commit(repo: Path) -> str:
+    return _git(repo, "rev-parse", "--verify", "HEAD").strip()
+
+
+def _git(repo: Path, *argumente: str) -> str:
+    try:
+        ergebnis = subprocess.run(
+            ["git", "-C", str(repo), *argumente], check=True, capture_output=True
+        )
+        return ergebnis.stdout.decode()
+    except subprocess.CalledProcessError as fehler:
+        meldung = fehler.stderr.decode(errors="replace").strip()
+        raise StandError(f"git {argumente[0]} in {repo}: {meldung}") from fehler
+    except (OSError, UnicodeDecodeError) as fehler:
+        raise StandError(f"git {argumente[0]} in {repo}: {fehler}") from fehler
+
+
+def _lade(repo: Path, pfad: str) -> Dokument:
+    art = next(art for wurzel, art in WURZELN.items() if pfad.startswith(f"{wurzel}/"))
+    datei = repo / pfad
+    # A symlink may point anywhere on the runner, so it is never followed.
+    if datei.is_symlink():
+        return _unlesbar(pfad, art, "symbolischer Link")
+    try:
+        text = datei.read_bytes().decode()
+    except UnicodeDecodeError:
+        return _unlesbar(pfad, art, "keine UTF-8-Datei")
+    except OSError as fehler:
+        raise StandError(f"{pfad}: nicht lesbar: {fehler.strerror}") from fehler
+    return lies_dokument(pfad, art, text)
+
+
+def _unlesbar(pfad: str, art: Art, fehler: str) -> Dokument:
+    return Dokument(pfad=pfad, art=art, titel=PurePosixPath(pfad).stem, fehler=fehler)
