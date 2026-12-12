@@ -22,6 +22,7 @@ def befunde(dokumente: list[Dokument]) -> list[Ungueltig]:
 
 
 def pruefe(dokumente: list[Dokument]) -> list[str]:
+    """One single-line message per finding."""
     return [einzeilig(f"{befund.pfad}: {befund.fehler}") for befund in befunde(dokumente)]
 
 

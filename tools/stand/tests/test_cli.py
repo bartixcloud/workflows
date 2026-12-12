@@ -1,5 +1,4 @@
 from conftest import GUELTIG
-
 from stand.cli import main
 from stand.repo import kopf_commit
 from stand.report import Report
@@ -30,9 +29,7 @@ def test_cli_check_betriebsfehler(tmp_path, capsys):
     assert ausgabe.err.startswith("stand: ")
 
 
-def test_cli_report_json_validiert_als_report_und_exit_0_trotz_ungueltiger(
-    erstelle_repo, tmp_path, capsys
-):
+def test_cli_report_json_validiert_als_report_und_exit_0_trotz_ungueltiger(erstelle_repo, tmp_path, capsys):
     repo = erstelle_repo(
         {
             SPEC: spec(),
@@ -69,7 +66,8 @@ def test_cli_report_markdown_nach_stdout(erstelle_repo, capsys):
 
 def test_cli_unerwartete_ausnahme_ist_exit_2_nicht_1(erstelle_repo, capsys, monkeypatch):
     def kaputt(_repo):
-        raise RuntimeError("unerwartet")
+        meldung = "unerwartet"
+        raise RuntimeError(meldung)
 
     monkeypatch.setattr("stand.cli.lade_dokumente", kaputt)
 
