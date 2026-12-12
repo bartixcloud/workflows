@@ -49,7 +49,10 @@ runs:
       env:
         REPO: ${{ inputs.repo }}
       run: |
-        uv run --locked --no-dev --project "$GITHUB_ACTION_PATH/../../tools/stand" \
+        set -euo pipefail
+        # The tool's own Python, whatever .python-version or UV_PYTHON the caller has.
+        project="$GITHUB_ACTION_PATH/../../tools/stand"
+        uv run --locked --no-dev --python "$(<"$project/.python-version")" --project "$project" \
           stand check --repo="$REPO"
 
     - name: Report
@@ -63,7 +66,9 @@ runs:
         STAND_MARKDOWN: ${{ runner.temp }}/stand.md
       run: |
         set -euo pipefail
-        uv run --locked --no-dev --project "$GITHUB_ACTION_PATH/../../tools/stand" \
+        # The tool's own Python, whatever .python-version or UV_PYTHON the caller has.
+        project="$GITHUB_ACTION_PATH/../../tools/stand"
+        uv run --locked --no-dev --python "$(<"$project/.python-version")" --project "$project" \
           stand report --repo="$REPO" --name="$NAME" \
             --json "$STAND_JSON" --markdown "$STAND_MARKDOWN"
         cat "$STAND_MARKDOWN" >> "$GITHUB_STEP_SUMMARY"

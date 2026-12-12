@@ -308,6 +308,10 @@ cannot produce a report at all.
 `$RUNNER_TEMP/stand.json`, and exposes that path as the `json` output. Nothing
 is written before the whole report is computed.
 
+The tool runs on its own Python 3.14 (`tools/stand/.python-version`), which uv
+downloads when the runner has none. The caller's `.python-version` and
+`UV_PYTHON` do not matter.
+
 With an Actions allowlist, permit both `bartixcloud/workflows` (the action) and
 `astral-sh/setup-uv` (its setup step).
 
