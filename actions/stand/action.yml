@@ -31,7 +31,7 @@ runs:
         set -euo pipefail
         case "$COMMAND" in
           check|report) ;;
-          *) echo "::error::command must be check or report, got '${COMMAND}'"; exit 1 ;;
+          *) echo "::error::command must be check or report"; exit 1 ;;
         esac
 
     # No cache: the lock file lives in the action path, not in the caller's repo.

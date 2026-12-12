@@ -13,7 +13,7 @@ WURZELN = {"docs/superpowers/specs": Art.SPEC, "docs/superpowers/plans": Art.PLA
 def lade_dokumente(repo: Path) -> list[Dokument]:
     """All tracked .md files below the two roots, with paths relative to repo."""
     ausgabe = _git(repo, "ls-files", "-z", "--", *WURZELN)
-    pfade = sorted({pfad for pfad in ausgabe.split("\0") if pfad.endswith(".md")})
+    pfade = sorted({pfad for pfad in ausgabe.split("\0") if pfad.lower().endswith(".md")})
     if not pfade:
         raise StandError(f"keine Dokumente unter {' und '.join(WURZELN)} in {repo}")
     return [_lade(repo, pfad) for pfad in pfade]
@@ -31,11 +31,11 @@ def _git(repo: Path, *argumente: str) -> str:
             capture_output=True,
             env=_git_umgebung(),
         )
-        return ergebnis.stdout.decode()
+        return ergebnis.stdout.decode(errors="surrogateescape")
     except subprocess.CalledProcessError as fehler:
         meldung = fehler.stderr.decode(errors="replace").strip()
         raise StandError(f"git {argumente[0]} in {repo}: {meldung}") from fehler
-    except (OSError, UnicodeDecodeError) as fehler:
+    except OSError as fehler:
         raise StandError(f"git {argumente[0]} in {repo}: {fehler}") from fehler
 
 
@@ -65,6 +65,10 @@ def _lade(repo: Path, pfad: str) -> Dokument:
     art = next((art for wurzel, art in WURZELN.items() if pfad.startswith(f"{wurzel}/")), None)
     if art is None:
         raise StandError(f"{pfad}: liegt unter keiner Wurzel")
+    if _ist_kein_utf8(pfad):
+        # Not even printable: list it under a lossy name instead of reading it.
+        sichtbar = pfad.encode(errors="surrogateescape").decode(errors="replace")
+        return _unlesbar(sichtbar, art, "Dateiname ist kein UTF-8")
     datei = repo / pfad
     # A symlink may point anywhere on the runner, so it is never followed.
     if datei.is_symlink():
@@ -80,3 +84,11 @@ def _lade(repo: Path, pfad: str) -> Dokument:
 
 def _unlesbar(pfad: str, art: Art, fehler: str) -> Dokument:
     return Dokument(pfad=pfad, art=art, titel=PurePosixPath(pfad).stem, fehler=fehler)
+
+
+def _ist_kein_utf8(text: str) -> bool:
+    try:
+        text.encode()
+    except UnicodeEncodeError:
+        return True
+    return False

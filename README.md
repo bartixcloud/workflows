@@ -264,7 +264,9 @@ purpose.
 document. It is a composite action, not a reusable workflow.
 
 A document is a tracked `.md` file under `docs/superpowers/specs` or
-`docs/superpowers/plans`, recursively. Its header sits between two `---` lines:
+`docs/superpowers/plans`, recursively (the extension is matched case-insensitively).
+Its header sits between two `---` lines, and the first one must be the first line
+of the file (a byte-order mark is fine):
 
 ```yaml
 ---

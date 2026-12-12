@@ -136,3 +136,27 @@ def test_git_pathspec_umgebung_wird_ignoriert(erstelle_repo, monkeypatch):
     monkeypatch.setenv("GIT_ICASE_PATHSPECS", "1")
 
     assert [d.pfad for d in lade_dokumente(repo)] == ["docs/superpowers/plans/beet.md"]
+
+
+def test_gross_geschriebenes_md_zaehlt_als_dokument(erstelle_repo):
+    repo = erstelle_repo({"docs/superpowers/specs/laut.MD": "---\nstatus: fertig\n---\n# Laut\n"})
+
+    (dokument,) = lade_dokumente(repo)
+
+    assert dokument.pfad == "docs/superpowers/specs/laut.MD"
+    assert dokument.kopf is not None
+
+
+def test_dateiname_ohne_utf8_ist_ungueltiges_dokument(erstelle_repo, monkeypatch):
+    repo = erstelle_repo(GUELTIG)
+    # What `git ls-files -z` yields for the file name b"\xe4.md", decoded with surrogateescape.
+    ausgabe = "docs/superpowers/specs/\udce4.md\0docs/superpowers/specs/garten.md\0"
+    monkeypatch.setattr("stand.repo._git", lambda *_argumente: ausgabe)
+
+    gut, kaputt = lade_dokumente(repo)
+
+    assert kaputt.pfad == "docs/superpowers/specs/�.md"
+    assert kaputt.kopf is None
+    assert kaputt.fehler == "Dateiname ist kein UTF-8"
+    assert gut.kopf is not None
+    kaputt.model_dump_json().encode()
