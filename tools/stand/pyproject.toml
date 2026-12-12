@@ -1,6 +1,7 @@
-# Tooling sections follow astrojones/standards python/pyproject.canonical.toml.
+# Tooling sections follow the org Python tooling standard.
 # Deliberately not taken over: `authors` and `license` (public repository, the
-# maintainer decides), and `pydantic-settings` (this tool reads no settings).
+# maintainer decides), `pydantic-settings` and the `api` extra (this tool reads
+# no settings and serves no API). Renamed ruff selectors are marked where used.
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
