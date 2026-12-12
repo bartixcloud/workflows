@@ -112,3 +112,27 @@ def test_kopf_commit_ohne_commit_ist_fehler(tmp_path: Path):
 
     with pytest.raises(StandError):
         kopf_commit(tmp_path)
+
+
+def test_git_umgebung_aendert_nicht_welches_repo_gelesen_wird(erstelle_repo, tmp_path, monkeypatch):
+    repo = erstelle_repo(GUELTIG)
+    fremd = tmp_path / "fremd"
+    fremd.mkdir()
+    git(fremd, "init", "-q")
+    monkeypatch.setenv("GIT_DIR", str(fremd / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(fremd))
+
+    assert [d.pfad for d in lade_dokumente(repo)] == [
+        "docs/superpowers/plans/beet.md",
+        "docs/superpowers/specs/garten.md",
+    ]
+
+
+def test_git_pathspec_umgebung_wird_ignoriert(erstelle_repo, monkeypatch):
+    # No lower-case sibling directory, or a case-insensitive file system merges them.
+    repo = erstelle_repo(
+        {"docs/superpowers/plans/beet.md": PLAN, "docs/superpowers/Specs/g.md": SPEC}
+    )
+    monkeypatch.setenv("GIT_ICASE_PATHSPECS", "1")
+
+    assert [d.pfad for d in lade_dokumente(repo)] == ["docs/superpowers/plans/beet.md"]

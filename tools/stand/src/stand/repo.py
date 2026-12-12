@@ -1,5 +1,6 @@
 """Read the tracked documents of a repository. All git and file access lives here."""
 
+import os
 import subprocess
 from pathlib import Path, PurePosixPath
 
@@ -25,7 +26,10 @@ def kopf_commit(repo: Path) -> str:
 def _git(repo: Path, *argumente: str) -> str:
     try:
         ergebnis = subprocess.run(
-            ["git", "-C", str(repo), *argumente], check=True, capture_output=True
+            ["git", "-C", str(repo), *argumente],
+            check=True,
+            capture_output=True,
+            env=_git_umgebung(),
         )
         return ergebnis.stdout.decode()
     except subprocess.CalledProcessError as fehler:
@@ -35,8 +39,32 @@ def _git(repo: Path, *argumente: str) -> str:
         raise StandError(f"git {argumente[0]} in {repo}: {fehler}") from fehler
 
 
+# Variables that redirect git to another repository or change how pathspecs match:
+# the repository is whatever -C says, and the roots match literally.
+_UMLEITEND = {
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+}
+
+
+def _git_umgebung() -> dict[str, str]:
+    return {
+        name: wert
+        for name, wert in os.environ.items()
+        if name not in _UMLEITEND and not name.endswith("_PATHSPECS")
+    }
+
+
 def _lade(repo: Path, pfad: str) -> Dokument:
-    art = next(art for wurzel, art in WURZELN.items() if pfad.startswith(f"{wurzel}/"))
+    art = next((art for wurzel, art in WURZELN.items() if pfad.startswith(f"{wurzel}/")), None)
+    if art is None:
+        raise StandError(f"{pfad}: liegt unter keiner Wurzel")
     datei = repo / pfad
     # A symlink may point anywhere on the runner, so it is never followed.
     if datei.is_symlink():

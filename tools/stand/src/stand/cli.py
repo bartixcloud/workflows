@@ -20,6 +20,10 @@ def main(argv: list[str] | None = None) -> int:
     except StandError as fehler:
         print(f"stand: {einzeilig(str(fehler))}", file=sys.stderr)
         return 2
+    except Exception as fehler:
+        # An uncaught exception would exit 1, which means "findings".
+        print(f"stand: interner Fehler: {einzeilig(repr(fehler))}", file=sys.stderr)
+        return 2
 
 
 def _parser() -> argparse.ArgumentParser:
