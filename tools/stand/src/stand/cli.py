@@ -20,8 +20,9 @@ def main(argv: list[str] | None = None) -> int:
     except StandError as fehler:
         print(f"stand: {einzeilig(str(fehler))}", file=sys.stderr)
         return 2
-    except Exception as fehler:
-        # An uncaught exception would exit 1, which means "findings".
+    # catch-exception-or-base-exception: an uncaught exception would exit 1, which means "findings"; every
+    # failure to operate must exit 2, so the catch-all is the contract here.
+    except Exception as fehler:  # ruff: ignore[catch-exception-or-base-exception]
         print(f"stand: interner Fehler: {einzeilig(repr(fehler))}", file=sys.stderr)
         return 2
 
@@ -35,9 +36,7 @@ def _parser() -> argparse.ArgumentParser:
     report.add_argument("--repo", type=Path, required=True)
     report.add_argument("--name", help="Name in der Kopfzeile (Standard: Verzeichnisname)")
     report.add_argument("--json", type=Path, help="Report als JSON in diese Datei schreiben")
-    report.add_argument(
-        "--markdown", type=Path, help="Report als Markdown in diese Datei schreiben"
-    )
+    report.add_argument("--markdown", type=Path, help="Report als Markdown in diese Datei schreiben")
     return parser
 
 
@@ -52,9 +51,7 @@ def _check(repo: Path) -> int:
     return 0
 
 
-def _report(
-    repo: Path, name: str | None, json_pfad: Path | None, markdown_pfad: Path | None
-) -> int:
+def _report(repo: Path, name: str | None, json_pfad: Path | None, markdown_pfad: Path | None) -> int:
     """Report exits 0 even when documents are invalid; only operating failures exit 2."""
     aufgeloest = repo.expanduser().resolve()
     dokumente = lade_dokumente(aufgeloest)
@@ -77,4 +74,5 @@ def _schreibe(pfad: Path, inhalt: str) -> None:
     try:
         pfad.write_text(inhalt, encoding="utf-8")
     except OSError as fehler:
-        raise StandError(f"{pfad}: nicht schreibbar: {fehler.strerror}") from fehler
+        meldung = f"{pfad}: nicht schreibbar: {fehler.strerror}"
+        raise StandError(meldung) from fehler

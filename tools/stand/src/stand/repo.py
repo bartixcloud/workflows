@@ -1,7 +1,8 @@
 """Read the tracked documents of a repository. All git and file access lives here."""
 
 import os
-import subprocess
+import shutil
+import subprocess  # ruff: ignore[suspicious-subprocess-import]
 from pathlib import Path, PurePosixPath
 
 from stand.dokumente import lies_dokument
@@ -15,28 +16,37 @@ def lade_dokumente(repo: Path) -> list[Dokument]:
     ausgabe = _git(repo, "ls-files", "-z", "--", *WURZELN)
     pfade = sorted({pfad for pfad in ausgabe.split("\0") if pfad.lower().endswith(".md")})
     if not pfade:
-        raise StandError(f"keine Dokumente unter {' und '.join(WURZELN)} in {repo}")
+        meldung = f"keine Dokumente unter {' und '.join(WURZELN)} in {repo}"
+        raise StandError(meldung)
     return [_lade(repo, pfad) for pfad in pfade]
 
 
 def kopf_commit(repo: Path) -> str:
+    """The commit HEAD points to."""
     return _git(repo, "rev-parse", "--verify", "HEAD").strip()
 
 
 def _git(repo: Path, *argumente: str) -> str:
+    git = shutil.which("git")
+    if git is None:
+        meldung = f"git {argumente[0]} in {repo}: git nicht gefunden"
+        raise StandError(meldung)
     try:
-        ergebnis = subprocess.run(
-            ["git", "-C", str(repo), *argumente],
+        # subprocess-without-shell-equals-true: fixed argv, no shell; the caller supplies only the
+        # repository path and the git subcommand.
+        ergebnis = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
+            [git, "-C", str(repo), *argumente],
             check=True,
             capture_output=True,
             env=_git_umgebung(),
         )
         return ergebnis.stdout.decode(errors="surrogateescape")
     except subprocess.CalledProcessError as fehler:
-        meldung = fehler.stderr.decode(errors="replace").strip()
-        raise StandError(f"git {argumente[0]} in {repo}: {meldung}") from fehler
+        meldung = f"git {argumente[0]} in {repo}: {fehler.stderr.decode(errors='replace').strip()}"
+        raise StandError(meldung) from fehler
     except OSError as fehler:
-        raise StandError(f"git {argumente[0]} in {repo}: {fehler}") from fehler
+        meldung = f"git {argumente[0]} in {repo}: {fehler}"
+        raise StandError(meldung) from fehler
 
 
 # Variables that redirect git to another repository or change how pathspecs match:
@@ -55,16 +65,15 @@ _UMLEITEND = {
 
 def _git_umgebung() -> dict[str, str]:
     return {
-        name: wert
-        for name, wert in os.environ.items()
-        if name not in _UMLEITEND and not name.endswith("_PATHSPECS")
+        name: wert for name, wert in os.environ.items() if name not in _UMLEITEND and not name.endswith("_PATHSPECS")
     }
 
 
 def _lade(repo: Path, pfad: str) -> Dokument:
     art = next((art for wurzel, art in WURZELN.items() if pfad.startswith(f"{wurzel}/")), None)
     if art is None:
-        raise StandError(f"{pfad}: liegt unter keiner Wurzel")
+        meldung = f"{pfad}: liegt unter keiner Wurzel"
+        raise StandError(meldung)
     if _ist_kein_utf8(pfad):
         # Not even printable: list it under a lossy name instead of reading it.
         sichtbar = pfad.encode(errors="surrogateescape").decode(errors="replace")
@@ -78,7 +87,8 @@ def _lade(repo: Path, pfad: str) -> Dokument:
     except UnicodeDecodeError:
         return _unlesbar(pfad, art, "keine UTF-8-Datei")
     except OSError as fehler:
-        raise StandError(f"{pfad}: nicht lesbar: {fehler.strerror}") from fehler
+        meldung = f"{pfad}: nicht lesbar: {fehler.strerror}"
+        raise StandError(meldung) from fehler
     return lies_dokument(pfad, art, text)
 
 

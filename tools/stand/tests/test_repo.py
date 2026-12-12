@@ -1,11 +1,14 @@
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
-from conftest import GUELTIG, PLAN, SPEC, git, schreibe
 
+from conftest import GUELTIG, PLAN, SPEC, git, schreibe
 from stand.modelle import Art, StandError
 from stand.repo import kopf_commit, lade_dokumente
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_rekursiv_nur_getrackte_md(erstelle_repo):
@@ -87,7 +90,7 @@ def test_geloeschte_getrackte_datei_ist_fehler(erstelle_repo):
     repo = erstelle_repo(GUELTIG)
     (repo / "docs/superpowers/plans/beet.md").unlink()
 
-    with pytest.raises(StandError, match="beet.md"):
+    with pytest.raises(StandError, match=r"beet\.md"):
         lade_dokumente(repo)
 
 
@@ -95,6 +98,16 @@ def test_kein_git_programm_ist_fehler(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
 
     with pytest.raises(StandError, match="git"):
+        lade_dokumente(tmp_path)
+
+
+def test_git_nicht_startbar_ist_fehler(tmp_path, monkeypatch):
+    def verweigert(*_argumente, **_optionen):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr("stand.repo.subprocess.run", verweigert)
+
+    with pytest.raises(StandError, match="Permission denied"):
         lade_dokumente(tmp_path)
 
 
@@ -130,9 +143,7 @@ def test_git_umgebung_aendert_nicht_welches_repo_gelesen_wird(erstelle_repo, tmp
 
 def test_git_pathspec_umgebung_wird_ignoriert(erstelle_repo, monkeypatch):
     # No lower-case sibling directory, or a case-insensitive file system merges them.
-    repo = erstelle_repo(
-        {"docs/superpowers/plans/beet.md": PLAN, "docs/superpowers/Specs/g.md": SPEC}
-    )
+    repo = erstelle_repo({"docs/superpowers/plans/beet.md": PLAN, "docs/superpowers/Specs/g.md": SPEC})
     monkeypatch.setenv("GIT_ICASE_PATHSPECS", "1")
 
     assert [d.pfad for d in lade_dokumente(repo)] == ["docs/superpowers/plans/beet.md"]

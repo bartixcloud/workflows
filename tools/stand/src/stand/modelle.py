@@ -10,6 +10,8 @@ class StandError(Exception):
 
 
 class Status(StrEnum):
+    """Lifecycle state of a document."""
+
     ENTWURF = "entwurf"
     FREIGEGEBEN = "freigegeben"
     FERTIG = "fertig"
@@ -18,11 +20,15 @@ class Status(StrEnum):
 
 
 class Art(StrEnum):
+    """Kind of document, given by the directory it lives in."""
+
     SPEC = "spec"
     PLAN = "plan"
 
 
 class Kopf(BaseModel):
+    """The status header between the two `---` lines."""
+
     model_config = ConfigDict(extra="forbid")
 
     status: Status
@@ -30,6 +36,8 @@ class Kopf(BaseModel):
 
 
 class Dokument(BaseModel):
+    """One parsed document: a valid header or the reason there is none."""
+
     model_config = ConfigDict(extra="forbid")
 
     pfad: str
@@ -40,6 +48,8 @@ class Dokument(BaseModel):
 
 
 class Ungueltig(BaseModel):
+    """One finding: an invalid document and why."""
+
     model_config = ConfigDict(extra="forbid")
 
     pfad: str

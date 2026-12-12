@@ -60,7 +60,8 @@ def erstelle_report(name: str, commit: str, dokumente: list[Dokument]) -> Report
             unter_spec[ziel].append(_plan_eintrag(dokument))
         else:
             # befunde() already rejects this; a report is never partial.
-            raise StandError(f"{pfad}: spec: zeigt auf keine gültige Spec: {ziel}")
+            meldung = f"{pfad}: spec: zeigt auf keine gültige Spec: {ziel}"
+            raise StandError(meldung)
     return Report(
         repo=name,
         commit=commit,
@@ -94,19 +95,14 @@ def als_markdown(report: Report) -> str:
     ]
     for spec in report.specs:
         zeilen.append(_zeile(spec.status, spec.titel, spec.pfad, breite))
-        zeilen.extend(
-            "  " + _zeile(plan.status, plan.titel, plan.pfad, breite) for plan in spec.plaene
-        )
+        zeilen.extend("  " + _zeile(plan.status, plan.titel, plan.pfad, breite) for plan in spec.plaene)
     if report.ohne_spec:
         zeilen.append("Ohne Spec")
-        zeilen.extend(
-            "  " + _zeile(plan.status, plan.titel, plan.pfad, breite) for plan in report.ohne_spec
-        )
+        zeilen.extend("  " + _zeile(plan.status, plan.titel, plan.pfad, breite) for plan in report.ohne_spec)
     if report.ungueltig:
         zeilen.append("Ungültig")
         zeilen.extend(
-            f"  {einzeilig(_relativ(befund.pfad))}  {einzeilig(befund.fehler)}"
-            for befund in report.ungueltig
+            f"  {einzeilig(_relativ(befund.pfad))}  {einzeilig(befund.fehler)}" for befund in report.ungueltig
         )
     zeilen.append("```")
     return "\n".join(zeilen) + "\n"
@@ -135,5 +131,6 @@ def _plan_eintrag(dokument: Dokument) -> PlanEintrag:
 
 def _kopf(dokument: Dokument) -> Kopf:
     if dokument.kopf is None:
-        raise StandError(f"{dokument.pfad}: gültiges Dokument ohne Kopf")
+        meldung = f"{dokument.pfad}: gültiges Dokument ohne Kopf"
+        raise StandError(meldung)
     return dokument.kopf

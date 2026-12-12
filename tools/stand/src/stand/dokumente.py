@@ -1,33 +1,40 @@
 """Parse one document: its status header and its title. No I/O."""
 
-from collections.abc import Hashable
 from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
 
 import yaml
 from pydantic import ValidationError
 
 from stand.modelle import Art, Dokument, Kopf
 
+if TYPE_CHECKING:
+    from collections.abc import Hashable
+
 _GRENZE = "---"
 _ZAEUNE = ("```", "~~~")
 
+_KEIN_KOPF = "kein Kopf"
+_KEIN_YAML = "Kopf ist kein gültiges YAML"
+_SPEC_FEHLT = "spec: fehlt (Pfad ab Repo-Wurzel oder keine)"
+_SPEC_VERBOTEN = "spec: ist in Specs verboten"
+
 
 class _KopfError(Exception):
-    pass
+    """The header of one document is missing or invalid."""
 
 
 class _EindeutigLoader(yaml.SafeLoader):
     """SafeLoader that refuses repeated keys instead of keeping the last one."""
 
-    def construct_mapping(
-        self, node: yaml.MappingNode, deep: bool = False
-    ) -> dict[Hashable, object]:
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Hashable, object]:
         gesehen: set[str] = set()
         for schluessel, _ in node.value:
             if not isinstance(schluessel, yaml.ScalarNode):
                 continue
             if schluessel.value in gesehen:
-                raise _KopfError(f"Schlüssel doppelt: {schluessel.value}")
+                meldung = f"Schlüssel doppelt: {schluessel.value}"
+                raise _KopfError(meldung)
             gesehen.add(schluessel.value)
         return super().construct_mapping(node, deep=deep)
 
@@ -38,9 +45,9 @@ def lies_dokument(pfad: str, art: Art, text: str) -> Dokument:
     ende = _kopf_ende(zeilen)
     rumpf = zeilen if ende is None else zeilen[ende + 1 :]
     titel = _titel(rumpf) or PurePosixPath(pfad).stem
+    if ende is None:
+        return Dokument(pfad=pfad, art=art, titel=titel, fehler=_KEIN_KOPF)
     try:
-        if ende is None:
-            raise _KopfError("kein Kopf")
         kopf = _lies_kopf("\n".join(zeilen[1:ende]), art)
     except _KopfError as fehler:
         return Dokument(pfad=pfad, art=art, titel=titel, fehler=str(fehler))
@@ -68,16 +75,17 @@ def _titel(zeilen: list[str]) -> str | None:
 
 def _lies_kopf(quelle: str, art: Art) -> Kopf:
     try:
-        daten = yaml.load(quelle, Loader=_EindeutigLoader)
+        # unsafe-yaml-load: _EindeutigLoader is a SafeLoader subclass, so no arbitrary objects are built.
+        daten = yaml.load(quelle, Loader=_EindeutigLoader)  # ruff: ignore[unsafe-yaml-load]
         kopf = Kopf.model_validate(daten)
     except ValidationError as fehler:
         raise _KopfError(_meldung(fehler)) from fehler
     except (yaml.YAMLError, ValueError, RecursionError) as fehler:
-        raise _KopfError("Kopf ist kein gültiges YAML") from fehler
+        raise _KopfError(_KEIN_YAML) from fehler
     if art is Art.PLAN and kopf.spec is None:
-        raise _KopfError("spec: fehlt (Pfad ab Repo-Wurzel oder keine)")
+        raise _KopfError(_SPEC_FEHLT)
     if art is Art.SPEC and "spec" in kopf.model_fields_set:
-        raise _KopfError("spec: ist in Specs verboten")
+        raise _KopfError(_SPEC_VERBOTEN)
     return kopf
 
 
