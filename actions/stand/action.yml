@@ -1,0 +1,70 @@
+name: stand
+description: Check or report the status headers of spec and plan documents
+
+inputs:
+  command:
+    description: "check (exit 1 on findings) | report (write Markdown and JSON)"
+    required: true
+  repo:
+    description: "Repository to inspect, relative to the caller's workspace"
+    required: false
+    default: "."
+  name:
+    description: "Name in the report header"
+    required: false
+    default: ${{ github.repository }}
+
+outputs:
+  json:
+    description: "Path to stand.json; set by report only"
+    value: ${{ steps.report.outputs.json }}
+
+runs:
+  using: composite
+  steps:
+    # Fail before any setup work when the input cannot work.
+    - name: Validate input
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+      run: |
+        set -euo pipefail
+        case "$COMMAND" in
+          check|report) ;;
+          *) echo "::error::command must be check or report"; exit 1 ;;
+        esac
+
+    # No cache: the lock file lives in the action path, not in the caller's repo.
+    # Pinned uv: setup-uv would otherwise honour a required-version in the caller's
+    # pyproject.toml or uv.toml and could install a uv that rejects this lock file.
+    - name: Set up uv
+      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      with:
+        enable-cache: false
+        version: "0.13.14"
+
+    - name: Check
+      if: ${{ inputs.command == 'check' }}
+      shell: bash
+      env:
+        REPO: ${{ inputs.repo }}
+      run: |
+        uv run --locked --no-dev --project "$GITHUB_ACTION_PATH/../../tools/stand" \
+          stand check --repo="$REPO"
+
+    - name: Report
+      if: ${{ inputs.command == 'report' }}
+      id: report
+      shell: bash
+      env:
+        REPO: ${{ inputs.repo }}
+        NAME: ${{ inputs.name }}
+        STAND_JSON: ${{ runner.temp }}/stand.json
+        STAND_MARKDOWN: ${{ runner.temp }}/stand.md
+      run: |
+        set -euo pipefail
+        uv run --locked --no-dev --project "$GITHUB_ACTION_PATH/../../tools/stand" \
+          stand report --repo="$REPO" --name="$NAME" \
+            --json "$STAND_JSON" --markdown "$STAND_MARKDOWN"
+        cat "$STAND_MARKDOWN" >> "$GITHUB_STEP_SUMMARY"
+        echo "json=$STAND_JSON" >> "$GITHUB_OUTPUT"

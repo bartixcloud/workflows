@@ -11,6 +11,7 @@ in here.
 | `.github/workflows/build.yml` | build the repo image, push to ghcr.io, expose its digest |
 | `.github/workflows/release.yml` | no-PR release from conventional commits (version stamp, tag, GitHub release) |
 | `.github/workflows/deploy.yml` | `nuk` deploys in three modes: `apply`, `preview`, `deploy` |
+| `actions/stand/action.yml` | composite action: `check` or `report` the status headers of spec and plan documents |
 
 ## Pin rule
 
@@ -256,6 +257,77 @@ permissions of the chosen mode: `apply` needs `contents: read` and
 `actions: read`. The secrets are mapped by name as shown under Secrets above.
 The input table of `deploy.yml` is the reference; this section stays short on
 purpose.
+
+## stand
+
+`actions/stand` checks or lists the status header of every spec and plan
+document. It is a composite action, not a reusable workflow.
+
+A document is a tracked `.md` file under `docs/superpowers/specs` or
+`docs/superpowers/plans`, recursively (the extension is matched case-insensitively).
+Its header sits between two `---` lines, and the first one must be the first line
+of the file (a byte-order mark is fine):
+
+```yaml
+---
+status: freigegeben
+spec: docs/superpowers/specs/2026-01-01-garten.md
+---
+```
+
+`spec:` is required in plans and forbidden in specs. A plan names the spec it
+serves as a path from the repository root, or `keine` when it belongs to none.
+Any other key is an error, as are a duplicate key, a symlink and a file that is
+not UTF-8.
+
+| Status | Meaning |
+| --- | --- |
+| `entwurf` | not approved; automation never acts on it |
+| `freigegeben` | approved, work open, actionable |
+| `fertig` | implemented and merged |
+| `verworfen` | will not be built |
+| `referenz` | audit, ledger, working paper |
+
+A maintainer approves a spec in the design dialogue and sets it to
+`freigegeben`. Plans written by automation carry `freigegeben` and count only
+once a maintainer merges the plan PR. The build PR sets the plan to `fertig`. A
+maintainer sets a spec to `fertig` or plans its next slice.
+
+`check` exits 0 when every document is valid, 1 on findings, 2 on an operating
+failure. `report` lists all documents, including `verworfen` and `referenz`, and
+decides nothing; it exits 0 even with invalid documents and 2 only when it
+cannot produce a report at all.
+
+| Input | Required | Default | Meaning |
+| --- | --- | --- | --- |
+| `command` | yes | — | `check` or `report` |
+| `repo` | no | `.` | repository to inspect |
+| `name` | no | `github.repository` | name in the report header |
+
+`report` writes the Markdown to the job summary, the same data as JSON to
+`$RUNNER_TEMP/stand.json`, and exposes that path as the `json` output. Nothing
+is written before the whole report is computed.
+
+With an Actions allowlist, permit both `bartixcloud/workflows` (the action) and
+`astral-sh/setup-uv` (its setup step).
+
+Caller:
+
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  stand:
+    runs-on: ["self-hosted", "<tenant>", "build"]
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@<40-char SHA> # vX.Y.Z
+      - uses: bartixcloud/workflows/actions/stand@<40-char SHA> # vX.Y.Z
+        with:
+          command: ${{ github.event_name == 'pull_request' && 'check' || 'report' }}
+```
 
 ## Release model
 
