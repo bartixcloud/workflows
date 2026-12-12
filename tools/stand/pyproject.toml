@@ -1,0 +1,32 @@
+[project]
+name = "stand"
+version = "0.1.0"
+description = "Check and list the status headers of spec and plan documents"
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2.11,<3",
+    "pyyaml>=6,<7",
+]
+
+[project.scripts]
+stand = "stand.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.14",
+    "ty>=0.0.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "TID"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"dataclasses.dataclass".msg = "use a pydantic BaseModel"

@@ -1,0 +1,30 @@
+name: stand-test
+
+on:
+  pull_request:
+    paths:
+      - "tools/stand/**"
+      - "actions/stand/**"
+      - ".github/workflows/stand-test.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/stand/**"
+      - "actions/stand/**"
+      - ".github/workflows/stand-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    uses: ./.github/workflows/checks.yml
+    with:
+      runs-on: '["ubuntu-latest"]'
+      toolchain: python
+      working-directory: tools/stand
+      commands: |
+        uv run ruff check .
+        uv run ruff format --check .
+        uv run ty check
+        uv run pytest
