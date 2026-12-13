@@ -10,7 +10,7 @@ from pydantic_ai.models.test import TestModel
 import stand_agent.agent as modul
 from stand_agent.agent import agent, eingabe_von
 from stand_agent.kandidaten import kandidaten
-from stand_agent.modelle import AgentError, Eingabe, Ergebnis, Kandidat, Report, Status
+from stand_agent.modelle import AgentError, Eingabe, Ergebnis, Kandidat, Report, Status, Ungueltig
 from stand_agent.relevanz import Relevanz
 
 HECKE = "docs/superpowers/plans/2026-01-03-hecke.md"
@@ -65,6 +65,24 @@ def test_wahl_ausserhalb_der_kandidaten_wird_abgelehnt(beispiel_report: Report, 
     wahl = {"aktion": "bauen", "item": fremd, "plan_pfad": fremd, "begruendung": "egal"}
 
     with agent.override(model=TestModel(call_tools=[], custom_output_args=wahl)):
+        with pytest.raises(UnexpectedModelBehavior):
+            agent.run_sync("Wähle den nächsten Schritt.", deps=eingabe)
+
+
+def test_report_mit_ungueltigen_dokumenten_endet_nicht_mit_fehler(beispiel_report: Report, tmp_path: Path):
+    ungueltig = [Ungueltig(pfad="docs/superpowers/specs/kaputt.md", fehler="kein Kopf")]
+    bericht = beispiel_report.model_copy(update={"ungueltig": ungueltig})
+    eingabe = eingabe_aus(bericht, tmp_path)
+    wahl = {"aktion": "bauen", "item": HECKE, "plan_pfad": HECKE, "begruendung": "freigegeben und offen"}
+
+    with agent.override(model=TestModel(call_tools=[], custom_output_args=wahl)):
+        ergebnis = agent.run_sync("Wähle den nächsten Schritt.", deps=eingabe)
+
+    assert ergebnis.output.item == HECKE
+    # The invalid one is no candidate: choosing it is refused.
+    kaputt = "docs/superpowers/specs/kaputt.md"
+    falsch = {"aktion": "planen", "item": kaputt, "plan_pfad": "docs/superpowers/plans/x.md", "begruendung": "x"}
+    with agent.override(model=TestModel(call_tools=[], custom_output_args=falsch)):
         with pytest.raises(UnexpectedModelBehavior):
             agent.run_sync("Wähle den nächsten Schritt.", deps=eingabe)
 

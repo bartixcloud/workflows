@@ -86,13 +86,20 @@ def test_branch_name_folgt_der_namensregel():
 
 
 def test_ungueltige_dokumente_sind_nie_kandidat():
+    # Next to an approved spec with an approved plan, the invalid documents stay out of the choice.
     ungueltig = [
         Ungueltig(pfad="docs/superpowers/specs/kaputt.md", fehler="kein Kopf"),
         Ungueltig(pfad="docs/superpowers/plans/kaputt.md", fehler="spec: fehlt"),
     ]
-    ergebnis = kandidaten(report_mit(Status.ENTWURF, ungueltig=ungueltig), frozenset())
+    bericht = report_mit(Status.FREIGEGEBEN, plan(HECKE, Status.FREIGEGEBEN), ungueltig=ungueltig)
 
-    assert ergebnis == []
+    ergebnis = kandidaten(bericht, frozenset())
+
+    assert [k.pfad for k in ergebnis] == [HECKE]
+    assert not {k.pfad for k in ergebnis} & {befund.pfad for befund in ungueltig}
+    # Only invalid documents: nothing to do.
+    nur_ungueltig = bericht.model_copy(update={"specs": []})
+    assert kandidaten(nur_ungueltig, frozenset()) == []
 
 
 def test_ungueltiges_dokument_ist_auch_dann_kein_kandidat_wenn_der_report_es_doppelt_fuehrt():
