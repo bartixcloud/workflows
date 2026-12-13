@@ -4,14 +4,12 @@ on:
   pull_request:
     paths:
       - "tools/stand/**"
-      - "tools/stand-agent/**"
       - "actions/stand/**"
       - ".github/workflows/stand-test.yml"
   push:
     branches: [main]
     paths:
       - "tools/stand/**"
-      - "tools/stand-agent/**"
       - "actions/stand/**"
       - ".github/workflows/stand-test.yml"
 
@@ -25,20 +23,6 @@ jobs:
       runs-on: '["ubuntu-latest"]'
       toolchain: python
       working-directory: tools/stand
-      commands: |
-        uv run ruff check .
-        uv run ruff format --check .
-        uv run ty check
-        uv run pytest
-
-  # The selection and plan agent. Its tests run the real `stand report --json` of the fixture of
-  # tools/stand (contract test), so that tool is part of this job's checkout, not its working directory.
-  agent:
-    uses: ./.github/workflows/checks.yml
-    with:
-      runs-on: '["ubuntu-latest"]'
-      toolchain: python
-      working-directory: tools/stand-agent
       commands: |
         uv run ruff check .
         uv run ruff format --check .
